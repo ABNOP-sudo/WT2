@@ -8,7 +8,7 @@ function makeCtx() {
     get(t, p) {
       if (p === 'canvas') return { width: 1600, height: 900 };
       if (typeof p === 'symbol') return undefined;
-      if (!(p in t)) t[p] = () => ({ width: 0, actualBoundingBoxAscent: 0 });
+      if (!(p in t)) t[p] = () => ({ width: 0, actualBoundingBoxAscent: 0, addColorStop() {} });
       return t[p];
     },
     set(t, p, v) { t[p] = v; return true; }
@@ -27,6 +27,7 @@ function makeEl(id) {
     parentNode: null,
     appendChild(c) { this.children.push(c); c.parentNode = this; if (this.firstChild === null) this.firstChild = c; },
     removeChild(c) { this.children = this.children.filter(x => x !== c); if (this.firstChild === c) this.firstChild = this.children[0] || null; },
+    querySelector() { const e = makeEl('qs-' + Math.random()); return e; },
     addEventListener() {},
     setAttribute() {},
     clientWidth: 1600,
@@ -53,9 +54,11 @@ const documentStub = {
   addEventListener() {}
 };
 
+const storeStub = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
 const sandbox = {
   window: windowStub,
   document: documentStub,
+  localStorage: storeStub,
   setTimeout,
   clearTimeout,
   Math,
@@ -65,7 +68,7 @@ const sandbox = {
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 
-const files = ['utils.js', 'audio.js', 'data.js', 'entities.js', 'ai.js', 'ui.js', 'main.js'];
+const files = ['utils.js', 'audio.js', 'settings.js', 'data.js', 'campaign.js', 'entities.js', 'ai.js', 'ui.js', 'main.js'];
 for (const f of files) {
   const code = fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
   vm.runInContext(code, sandbox, { filename: f });

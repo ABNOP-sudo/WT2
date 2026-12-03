@@ -11,6 +11,37 @@ function tankAI(t, g, dt) {
   }
   ai.aimErr = U.lerp(ai.aimErr, ai.errTarget, Math.min(1, dt * 3));
 
+  // Зенитная САУ: держимся своих, стреляем по самолётам (обрабатывается в Tank.update)
+  if (t.spec.aa) {
+    // Немного маневрируем, если рядом нет союзников
+    const nearAlly = g.tanks.some(o => o.alive && o !== t && o.team === t.team && U.dist(t.x, t.y, o.x, o.y) < 400);
+    if (!nearAlly) {
+      const cap = g.cap;
+      const d = U.dist(t.x, t.y, cap.x, cap.y);
+      const desiredAngle = Math.atan2(cap.y - t.y, cap.x - t.x);
+      if (d > 700) {
+        const steerErr = U.angDiff(t.angle, desiredAngle);
+        t.ctrl.steer = U.clamp(steerErr * 2.4, -1, 1);
+        t.ctrl.throttle = 0.8;
+        t.ctrl.turret = null;
+      } else {
+        t.ctrl.throttle = 0;
+      }
+    } else {
+      t.ctrl.throttle = 0;
+    }
+    return;
+  }
+
+  // Выход из застревания
+  if (ai.revT > 0) {
+    ai.revT -= dt;
+    t.ctrl.throttle = -0.8;
+    t.ctrl.steer = ai.revDir;
+    t.ctrl.turret = null;
+    return;
+  }
+
   const enemies = g.tanks.filter(o => o.alive && o.team !== t.team);
   if (!ai.target || !ai.target.alive || ai.thinkTimer <= 0) {
     ai.thinkTimer = U.rand(0.9, 1.7);
@@ -77,6 +108,18 @@ function tankAI(t, g, dt) {
   if (!enemies.length && Math.abs(steerErr) < 0.2 && U.dist(t.x, t.y, cap.x, cap.y) < cap.r) {
     t.ctrl.throttle = 0;
   }
+
+  // Детектор застревания: газ есть, движения нет
+  if (t.ctrl.throttle > 0.4 && Math.abs(t.speed) < 12) {
+    ai.stuckT += dt;
+    if (ai.stuckT > 1.1) {
+      ai.stuckT = 0;
+      ai.revT = U.rand(0.7, 1.1);
+      ai.revDir = Math.random() < 0.5 ? 1 : -1;
+    }
+  } else {
+    ai.stuckT = 0;
+  }
 }
 
 function planeAI(p, g, dt) {
@@ -84,6 +127,12 @@ function planeAI(p, g, dt) {
   ai.retarget -= dt;
 
   const M = 130;
+  // Уход с карты после сброса бомб
+  if (ai.leave) {
+    const cx = g.world.w / 2, cy = g.world.h / 2;
+    ai.desired = Math.atan2(p.y - cy, p.x - cx);
+    return;
+  }
   if (p.x < M || p.x > g.world.w - M || p.y < M || p.y > g.world.h - M) {
     ai.desired = Math.atan2(g.world.h / 2 - p.y, g.world.w / 2 - p.x);
     return;
@@ -110,8 +159,8 @@ function planeAI(p, g, dt) {
         }
       }
     } else {
-      const cap = g.cap;
-      desired = Math.atan2(cap.y - p.y, cap.x - p.x);
+      // Сбросил: пара секунд уходит с карты
+      ai.leave = true;
     }
   } else {
     const enemyPlanes = g.planes.filter(o => o.alive && o.team !== p.team);

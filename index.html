@@ -2,18 +2,21 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Стальные Грозы — 2D танковые сражения</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="game-wrap">
   <canvas id="game"></canvas>
+  <div id="vignette"></div>
 
   <div id="hud" class="hidden">
     <div id="touch-controls" class="hidden">
       <div id="joy-zone"><div id="joy-base"><div id="joy-stick"></div></div></div>
       <button id="fire-btn">ОГОНЬ</button>
+      <button id="bomb-btn">💣</button>
+      <button id="plane-btn">✈ ИСТРЕБ</button>
     </div>
     <div id="topbar">
       <div class="team-score" id="score-ussr">
@@ -57,26 +60,94 @@
 
   <div id="menu">
     <h1>СТАЛЬНЫЕ ГРОЗЫ</h1>
-    <p class="sub">2D танковые сражения · Германия против СССР · Совместные бои с авиацией</p>
-    <div id="nation-tabs">
-      <button data-nation="germany" class="active">🏗Германия</button>
-      <button data-nation="ussr">★ СССР</button>
+    <p class="sub">2D танковые сражения · Германия против СССР · Авиация, кампания и прокачка экипажа</p>
+
+    <div id="menu-tabs">
+      <button data-view="battle" class="active">⚔ БОЙ</button>
+      <button data-view="campaign">🎖 КАМПАНИЯ</button>
+      <button data-view="settings">⚙ НАСТРОЙКИ</button>
     </div>
-    <div id="tank-grid"></div>
-    <div id="tank-details">
-      <div id="detail-inner"></div>
-    </div>
-    <div id="bottom-row">
-      <div id="air-support-info">
-        <b>Авиационная поддержка:</b>
-        <span id="airfighter-info"></span>
-        <span id="airbomber-info"></span>
+
+    <div id="view-battle" class="menu-view">
+      <div id="nation-tabs">
+        <button data-nation="germany" class="active">🏰Германия</button>
+        <button data-nation="ussr">★ СССР</button>
       </div>
-      <button id="start-btn">В БОЙ!</button>
+      <div id="tank-grid"></div>
+      <div id="tank-details">
+        <div id="detail-inner"></div>
+      </div>
+      <div id="bottom-row">
+        <div id="air-support-info">
+          <b>Авиационная поддержка:</b>
+          <span id="airfighter-info"></span>
+          <span id="airbomber-info"></span>
+          <div id="plane-kind">
+            <span>Ваш вылет (клавиша V / кнопка ✈):</span>
+            <button data-kind="fighter" class="active">Истребитель</button>
+            <button data-kind="bomber">Бомбардировщик</button>
+          </div>
+        </div>
+        <button id="start-btn">В БОЙ!</button>
+      </div>
+      <div id="controls-help">
+        <b>Танк:</b> W / S — вперёд / назад · A / D — поворот · Мышь — наводка башни · ЛКМ — выстрел ·
+        Пулемёт по самолётам — автоматически. <b>Самолёт (V):</b> W / S — тяга · A / D — маневр · ЛКМ — пулемёты ·
+        Пробел — сброс бомбы. <b>Телефон:</b> джойстик — движение · ОГОНЬ · 💣 — бомба · ✈ — вылет.
+        Захвати точку «А» или уничтожь всю технику противника.
+      </div>
     </div>
-    <div id="controls-help">
-      <b>Управление:</b> W / S — вперёд / назад · A / D — поворот · Мышь — наводка башни · ЛКМ — выстрел
-      · Пулемёт по самолётам стреляет автоматически. Захвати точку «А» или уничтожь всю технику противника.
+
+    <div id="view-campaign" class="menu-view hidden">
+      <div id="camp-nation-tabs">
+        <button data-nation="germany">🏰Германия</button>
+        <button data-nation="ussr">★ СССР</button>
+      </div>
+      <div id="camp-progress"></div>
+      <div id="camp-cols">
+        <div id="mission-list"></div>
+        <div id="camp-right">
+          <h3>Экипаж · прокачка</h3>
+          <div id="perks-panel"></div>
+          <p class="camp-hint">Опыт начисляется за фраги, урон и победы в любых боях. Тратится на навыки экипажа и действует на вашу технику везде.</p>
+        </div>
+      </div>
+      <button id="camp-start-btn">ВЫПОЛНИТЬ МИССИЮ</button>
+    </div>
+
+    <div id="view-settings" class="menu-view hidden">
+      <div id="settings-box">
+        <div class="set-row">
+          <label>Качество графики</label>
+          <select id="set-quality">
+            <option value="auto">Авто</option>
+            <option value="low">Низкое (слабые телефоны)</option>
+            <option value="medium">Среднее</option>
+            <option value="high">Высокое</option>
+          </select>
+          <div class="set-hint">Влияет на тени, следы колеи, эффекты и чёткость (DPR)</div>
+        </div>
+        <div class="set-row">
+          <label>Чувствительность управления</label>
+          <input type="range" id="set-sens" min="0.5" max="2" step="0.05" value="1">
+          <span class="set-val" id="sens-val">1.00</span>
+        </div>
+        <div class="set-row">
+          <label>Громкость</label>
+          <input type="range" id="set-vol" min="0" max="1" step="0.05" value="0.7">
+          <span class="set-val" id="vol-val">70%</span>
+        </div>
+        <div class="set-row">
+          <label><input type="checkbox" id="set-shake" checked> Тряска экрана при попаданиях</label>
+        </div>
+        <div class="set-row">
+          <label><input type="checkbox" id="set-shadows" checked> Тени</label>
+        </div>
+        <div class="set-row">
+          <span id="set-xp-info"></span>
+        </div>
+        <button id="reset-progress">Сбросить прогресс кампании</button>
+      </div>
     </div>
   </div>
 
@@ -88,13 +159,15 @@
   <div id="result-overlay" class="overlay hidden">
     <h2 id="result-title"></h2>
     <p id="result-stats"></p>
-    <button id="again-btn">ЕЩЁ БОЙ</button>
+    <button id="again-btn">В МЕНЮ</button>
   </div>
 </div>
 
 <script src="js/utils.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/settings.js"></script>
 <script src="js/data.js"></script>
+<script src="js/campaign.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/ui.js"></script>
