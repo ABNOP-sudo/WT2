@@ -71,7 +71,7 @@ const Sfx = {
     n.connect(nf); nf.connect(ng); ng.connect(this.master);
     n.start();
 
-    this.engine = { o, g, o2, g2, n, ng };
+    this.engine = { o, g, o2, g2, n, ng, nf };
   },
 
   // active: игрок жив, throttle: 0..1 газ, speedRatio: 0..1 скорость, damaged: двигатель повреждён
