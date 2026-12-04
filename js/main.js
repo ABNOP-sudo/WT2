@@ -65,6 +65,13 @@ const G = {
     window.addEventListener('mouseup', e => { if (e.button === 0) this.mouse.down = false; });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
+    window.addEventListener('error', ev => {
+      this.reportError(ev.error || new Error((ev.message || 'ошибка') + ' @ ' + (ev.filename || '?') + ':' + (ev.lineno || '?')));
+    });
+    window.addEventListener('unhandledrejection', ev => {
+      this.reportError((ev && ev.reason) || new Error('отклонённый промис'));
+    });
+
     this.touchMode = ('ontouchstart' in window) || (window.navigator && window.navigator.maxTouchPoints > 0);
     this.joy = { x: 0, y: 0, active: false, id: null };
     this.touchFire = false;
@@ -815,10 +822,34 @@ const G = {
     if (!this.lastTs) this.lastTs = ts;
     const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
     this.lastTs = ts;
-    this.update(dt);
-    this.draw();
-    UI.updateHUD(this);
+    // Защита от «чёрного экрана»: ошибка в одном кадре больше не убивает
+    // игровой цикл навсегда, а показывается красной плашкой поверх игры.
+    try {
+      this.update(dt);
+      this.draw();
+      UI.updateHUD(this);
+      if (this.__errCount) this.__errCount = 0;
+    } catch (e) {
+      this.reportError(e);
+    }
     requestAnimationFrame(t => this.frame(t));
+  },
+
+  reportError(e) {
+    this.__errCount = (this.__errCount || 0) + 1;
+    if (this.__errCount > 60) return; // не спамим бесконечно
+    console.error('[Steel Storms]', e);
+    try {
+      let b = document.getElementById('err-banner');
+      if (!b) {
+        b = document.createElement('div');
+        b.id = 'err-banner';
+        document.body.appendChild(b);
+      }
+      const where = e && e.stack ? String(e.stack).split('\n').slice(1, 3).join(' <- ').trim().slice(0, 160) : '';
+      b.textContent = '⚠ Ошибка: ' + (e && e.message ? e.message : String(e)) + (where ? ' · ' + where : '');
+      b.style.display = 'block';
+    } catch (_) {}
   },
 
   // ---------- Отрисовка ----------
